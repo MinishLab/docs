@@ -6,13 +6,13 @@ authors:
 excerpt: "Model2Vec is now on rust, and 30x faster"
 ---
 
-Model2Vec 0.11.0 moves inference to Rust. `StaticModel.encode` now runs on [model2vec-rs](https://github.com/MinishLab/model2vec-rs): tokenization, embedding lookup, pooling and normalization all happen in Rust. Your code doesn't need to change, and the embeddings are the same as in 0.10.0.
+Model2Vec 0.11.0 includes Rust-based inference via [model2vec-rs](https://github.com/MinishLab/model2vec-rs). This means that tokenization, embedding lookup, pooling and normalization are now all much faster. Your code doesn't need to change; the embeddings are the same as in 0.10.0.
 
-This release also adds a way to create a model from a tokenizer, makes distillation produce `float32` models by default, and fixes a few numerical issues with `float16`.
+While this is the main selling point, this release also adds a way to create a model from a tokenizer, makes distillation produce `float32` models by default, and fixes a few numerical issues with `float16`.
 
 ## Rust-backed inference
 
-The first time you call `encode`, a Python `StaticModel` builds a `model2vec_rs.StaticModel` from its embeddings and tokenizer, and, optionally, weights and token mapping. Every later call goes through it.
+The first time you call `encode`, a Python `StaticModel` creates a `model2vec_rs.StaticModel` from its embeddings and tokenizer. This is reused on every call. While this adds a little bit of overhead during loading, it's worth it.
 
 ```python
 from model2vec import StaticModel
@@ -21,34 +21,28 @@ model = StaticModel.from_pretrained("minishlab/blink-8M")
 embeddings = model.encode(["It's dangerous to go alone!", "It's a secret to everybody."])
 ```
 
-All integration tests pass, so no outputs were change, even for fresh distills.
-
 ### Read-only properties
 
-`model.embedding`, `model.weights` and `model.token_mapping` are now read-only. When the dtypes match, the Python model and the Rust backend share memory, so the embeddings are only stored once. Changing them in place raises an error. To change them, assign a new array, and the backend is rebuilt on the next `encode`:
+`model.embedding`, `model.weights` and `model.token_mapping` are now read-only. When the dtypes match, the Python model and the Rust backend share memory, so the embeddings are only stored once. Changing them in place raises an error. If you actually want to change them, assign a new array. This rebuilds the backend is rebuilt on the next `encode`:
 
 ```python
 model.embedding *= 10                    # ValueError: read-only
 model.embedding = model.embedding * 10   # Fine, the backend is rebuilt on the next encode
 ```
 
-The same goes for the tokenizer. If you change `model.tokenizer` in place, assign it again (`model.tokenizer = model.tokenizer`) for `encode` to use the changes.
-
-The array you pass when you create a `StaticModel` stays writable and is not shared with the model.
+The same goes for the tokenizer. If you change `model.tokenizer` in place, assign it again (`model.tokenizer = model.tokenizer`) for `encode` to use the changes. This is unfortunately not easy to make read-only, but changing a tokenizer in place should hopefully be a rare occurrence.
 
 ### Which dtypes to use
 
-The backend works with `float32` and `int8` embeddings. Models in other dtypes still work, but they are cast to `float32` when the backend is built, so a `float16` model keeps an extra `float32` copy of its embeddings. For `float16` models, we recommend loading them as `int8`:
+The backend works directly with `float32` and `int8` embeddings. Models in other dtypes still work, but they are cast to `float32` when the backend is built. This means that a `float16` model incurs the cost of an extra `float32` copy of its embeddings. For `float16` models, we recommend loading them as `int8`. This leads to no loss in precision, and is also a bit faster.
 
 ```python
 model = StaticModel.from_pretrained("path/to/float16-model", quantize_to="int8")
 ```
 
-See [internals](docs/internals.md) for the full table.
-
 ### Removed encoding arguments
 
-The Rust backend handles batching and parallelism itself, so these arguments no longer do anything:
+The Rust backend fully handles batching and parallelism. As a result, the following arguments no longer do anything:
 
 - `batch_size`
 - `show_progress_bar`
@@ -56,8 +50,6 @@ The Rust backend handles batching and parallelism itself, so these arguments no 
 - `multiprocessing_threshold`
 
 `StaticModel.encode`, `StaticModel.encode_as_sequence`, and `StaticModelPipeline.predict`, `predict_proba` and `evaluate` still accept them as keyword arguments, but they raise a `DeprecationWarning`. You can remove them from your code.
-
-Because of this, `joblib` is no longer a dependency of Model2Vec.
 
 ## Benchmarks
 
@@ -91,7 +83,7 @@ blink-8M reaches 98.96% of the average MTEB score of all-MiniLM-L6-v2, while enc
 
 ## Creating a model from a tokenizer
 
-Two new functions create a `StaticModel` with random embeddings. This is useful as a starting point for training a model from scratch.
+We introduced two new functions to create a `StaticModel` with random embeddings. This is useful as a starting point for training a model from scratch.
 
 - `random_init`: creates a random model from a model name.
 - `init_from_tokenizer`: creates a random model from an in-memory tokenizer.
