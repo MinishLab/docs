@@ -6,6 +6,8 @@ authors:
 excerpt: "Model2Vec is now on rust, and 35x faster"
 ---
 
+![model2vec 0.11.0 encodes 218,289 articles per second, 35× faster than the 6,196 of 0.10.0](/images/blog/post_model2vec_0110/speedup.png)
+
 Model2Vec 0.11.0 includes Rust-based inference via [model2vec-rs](https://github.com/MinishLab/model2vec-rs). This means that tokenization, embedding lookup, pooling and normalization are now all much faster. Your code doesn't need to change; the embeddings are the same as in 0.10.0.
 
 While this is the main selling point, this release also adds a way to create a model from a tokenizer, makes distillation produce `float32` models by default, and fixes a few numerical issues with `float16`.
@@ -55,9 +57,7 @@ The Rust backend fully handles batching and parallelism. As a result, the follow
 
 ### 0.10.0 vs 0.11.0
 
-We encoded the first 1,000 articles of English Wikipedia (the `20231101.en` dump) with [blink-8M](https://huggingface.co/minishlab/blink-8M), truncated to 512 tokens, using the default settings of `encode`. Each version ran three times for at least two seconds, and we report the best run. All runs were on an Apple M3 Pro.
-
-![model2vec 0.11.0 encodes 218,289 articles per second, 35× faster than the 6,196 of 0.10.0](/images/blog/post_model2vec_0110/speedup.png)
+We encoded the first 1,000 articles of English Wikipedia (the `20231101.en` dump) with [blink-8M](https://huggingface.co/minishlab/blink-8M), truncated to 512 tokens, using the default settings of `encode`. Each version ran three times for at least two seconds, and we report the best run. All runs were on an Apple M3 Pro. The chart at the top of this post shows the results.
 
 ### Compared to other models
 
