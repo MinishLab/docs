@@ -12,9 +12,28 @@ Model2Vec 0.11.0 includes Rust-based inference via [model2vec-rs](https://github
 
 While this is the main selling point, this release also adds a way to create a model from a tokenizer, makes distillation produce `float32` models by default, and fixes a few numerical issues with `float16`.
 
+## Benchmarks
+
+### 0.10.0 vs 0.11.0
+
+We encoded the first 1,000 articles of English Wikipedia (the `20231101.en` dump) with [blink-8M](https://huggingface.co/minishlab/blink-8M), truncated to 512 tokens, using the default settings of `encode`. Each version ran three times for at least two seconds, and we report the best run. All runs were on an Apple M3 Pro. The chart at the top of this post shows the results.
+
+### Compared to other models
+
+The table below compares blink-8M to two transformer models and to GloVe. All models encode the same 1,000 Wikipedia articles on CPU. blink-8M is truncated to 512 tokens, like [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5). The sentence-transformers models are run with the default settings of `encode` in the [sentence-transformers](https://github.com/UKPLab/sentence-transformers) library.
+
+| Model                                                                                               | Parameters | Avg MTEB | Articles per second | blink-8M is faster by |
+|:----------------------------------------------------------------------------------------------------|-----------:|---------:|--------------------:|----------------------:|
+| [blink-8M](https://huggingface.co/minishlab/blink-8M)                                               |       7.7M |    55.35 |             218,289 |                     — |
+| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)                   |        23M |    59.03 |                 100 |                2,174× |
+| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5)                                    |       109M |    65.14 |                  11 |               20,363× |
+| [GloVe 6B 300d](https://huggingface.co/sentence-transformers/average_word_embeddings_glove.6B.300d) |       120M |    45.82 |                 481 |                  454× |
+
+blink-8M reaches ~94% of the average MTEB score of all-MiniLM-L6-v2, while encoding over 2,000 times as many articles per second.
+
 ## Rust-backed inference
 
-The first time you call `encode`, a Python `StaticModel` creates a `model2vec_rs.StaticModel` from its embeddings and tokenizer. This is reused on every call. While this adds a little bit of overhead during loading, it's worth it.
+The first time you call `encode`, a Python `StaticModel` creates a `model2vec_rs.StaticModel` from its embeddings and tokenizer, which is reused on every call. While this adds about 20ms of overhead during loading, it's worth it.
 
 ```python
 from model2vec import StaticModel
@@ -52,25 +71,6 @@ The Rust backend fully handles batching and parallelism. As a result, the follow
 - `multiprocessing_threshold`
 
 `StaticModel.encode`, `StaticModel.encode_as_sequence`, and `StaticModelPipeline.predict`, `predict_proba` and `evaluate` still accept them as keyword arguments, but they raise a `DeprecationWarning`. You can remove them from your code.
-
-## Benchmarks
-
-### 0.10.0 vs 0.11.0
-
-We encoded the first 1,000 articles of English Wikipedia (the `20231101.en` dump) with [blink-8M](https://huggingface.co/minishlab/blink-8M), truncated to 512 tokens, using the default settings of `encode`. Each version ran three times for at least two seconds, and we report the best run. All runs were on an Apple M3 Pro. The chart at the top of this post shows the results.
-
-### Compared to other models
-
-The table below compares blink-8M to two transformer models and to GloVe. All models encode the same 1,000 Wikipedia articles on CPU. blink-8M is truncated to 512 tokens, like [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5). The sentence-transformers models are run with the default settings of `encode` in the [sentence-transformers](https://github.com/UKPLab/sentence-transformers) library.
-
-| Model                                                                                               | Parameters | Avg MTEB | Articles per second | blink-8M is faster by |
-|:----------------------------------------------------------------------------------------------------|-----------:|---------:|--------------------:|----------------------:|
-| [blink-8M](https://huggingface.co/minishlab/blink-8M)                                               |       7.7M |    55.35 |             218,289 |                     — |
-| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)                   |        23M |    56.10 |                 100 |                2,174× |
-| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5)                                    |       109M |    60.77 |                  11 |               20,363× |
-| [GloVe 6B 300d](https://huggingface.co/sentence-transformers/average_word_embeddings_glove.6B.300d) |       120M |    45.82 |                 481 |                  454× |
-
-blink-8M reaches 98.66% of the average MTEB score of all-MiniLM-L6-v2, while encoding over 2,000 times as many articles per second.
 
 ## Creating a model from a tokenizer
 
@@ -118,10 +118,10 @@ The tokenizer and vocabulary go through the same preprocessing as in `distill`. 
 
 ## Dependencies
 
-- New: `model2vec-rs>=0.5.1,<0.6.0`. It includes prebuilt wheels for Linux (x86_64 and aarch64), macOS and Windows.
+- New: `model2vec-rs>=0.5.1,<0.6.0`. It includes prebuilt wheels for Linux, macOS and Windows, on both x86_64 and ARM.
 - `tokenizers` now needs to be at least `0.22`.
 - `joblib` was removed.
 
 ## New models
 
-The README and results now feature our new [blink](https://huggingface.co/collections/minishlab/blink) models. [blink-8M](https://huggingface.co/minishlab/blink-8M) reaches an average MTEB score of 55.35, which is 98.66% of the performance of [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2). It also outperforms our older retrieval-specific models on retrieval. [blink-multilingual-64M](https://huggingface.co/minishlab/blink-multilingual-64M) reaches 99.10% of the performance of [LaBSE](https://huggingface.co/sentence-transformers/LaBSE), with half the parameters of [potion-multilingual-128M](https://huggingface.co/minishlab/potion-multilingual-128M). See the [results](results/README.md) for all numbers.
+The README and results now feature our new [blink](https://huggingface.co/collections/minishlab/blink) models. [blink-8M](https://huggingface.co/minishlab/blink-8M) reaches an average MTEB score of 55.35, which is 93.77% of the performance of [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2). It also outperforms our older retrieval-specific models on retrieval. [blink-multilingual-64M](https://huggingface.co/minishlab/blink-multilingual-64M) reaches 99.10% of the performance of [LaBSE](https://huggingface.co/sentence-transformers/LaBSE), with half the parameters of [potion-multilingual-128M](https://huggingface.co/minishlab/potion-multilingual-128M). See the [results](results/README.md) for all numbers.
