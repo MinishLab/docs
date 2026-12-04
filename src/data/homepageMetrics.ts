@@ -24,7 +24,7 @@ export type HomepagePackageMetrics = HomepagePackageDefinition & {
 export const homepagePackages: HomepagePackageDefinition[] = [
   {
     name: 'Model2Vec',
-    description: 'State-of-the-art static embeddings distilled from any sentence transformer.',
+    description: 'State-of-the-art static embeddings, up to 30,000 times faster than transformer embeddings.',
     docsHref: '/packages/model2vec/introduction/',
     logoSrc: '/images/logos/model2vec_icon.webp',
     logoAlt: 'Model2Vec',
@@ -32,8 +32,8 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     githubRepo: 'minishlab/model2vec',
     downloadsHref: 'https://pypi.org/project/model2vec/',
     downloadSource: { type: 'pypi', name: 'model2vec' },
-    fallbackStars: 2000,
-    fallbackDownloads: 2200000,
+    fallbackStars: 2300,
+    fallbackDownloads: 11000000,
   },
   {
     name: 'Semble',
@@ -45,8 +45,8 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     githubRepo: 'minishlab/semble',
     downloadsHref: 'https://pypi.org/project/semble/',
     downloadSource: { type: 'pypi', name: 'semble' },
-    fallbackStars: 50,
-    fallbackDownloads: 63000,
+    fallbackStars: 6522,
+    fallbackDownloads: 834000,
   },
   {
     name: 'SemHash',
@@ -58,8 +58,8 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     githubRepo: 'minishlab/semhash',
     downloadsHref: 'https://pypi.org/project/semhash/',
     downloadSource: { type: 'pypi', name: 'semhash' },
-    fallbackStars: 909,
-    fallbackDownloads: 264000,
+    fallbackStars: 981,
+    fallbackDownloads: 1000000,
   },
   {
     name: 'Vicinity',
@@ -71,8 +71,8 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     githubRepo: 'minishlab/vicinity',
     downloadsHref: 'https://pypi.org/project/vicinity/',
     downloadSource: { type: 'pypi', name: 'vicinity' },
-    fallbackStars: 336,
-    fallbackDownloads: 275000,
+    fallbackStars: 351,
+    fallbackDownloads: 2000000,
   },
   {
     name: 'Tokenlearn',
@@ -84,8 +84,8 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     githubRepo: 'minishlab/tokenlearn',
     downloadsHref: 'https://pypi.org/project/tokenlearn/',
     downloadSource: { type: 'pypi', name: 'tokenlearn' },
-    fallbackStars: 95,
-    fallbackDownloads: 6400,
+    fallbackStars: 113,
+    fallbackDownloads: 9000,
   },
   {
     name: 'Model2Vec-rs',
@@ -97,8 +97,8 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     githubRepo: 'minishlab/model2vec-rs',
     downloadsHref: 'https://crates.io/crates/model2vec-rs',
     downloadSource: { type: 'crates', name: 'model2vec-rs' },
-    fallbackStars: 164,
-    fallbackDownloads: 21000,
+    fallbackStars: 244,
+    fallbackDownloads: 664454,
   },
 ];
 
