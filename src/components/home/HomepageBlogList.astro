@@ -14,12 +14,11 @@ const formatDate = (date: Date) =>
     <span class="blog-strip-label">■ Latest posts</span>
     <a class="blog-strip-all" href="/blog/">All posts →</a>
   </div>
-  <div class="blog-strip-grid">
+  <div class="blog-strip-list">
     {posts.map((post) => (
-      <a class="blog-card" href={`/${post.id}/`}>
-        <time class="blog-card-date" datetime={post.data.date!.toISOString()}>{formatDate(post.data.date!)}</time>
-        <span class="blog-card-title">{post.data.title}</span>
-        {post.data.excerpt && <span class="blog-card-excerpt">{post.data.excerpt}</span>}
+      <a class="blog-row" href={`/${post.id}/`}>
+        <time class="blog-row-date" datetime={post.data.date!.toISOString()}>{formatDate(post.data.date!)}</time>
+        <span class="blog-row-title">{post.data.title}</span>
       </a>
     ))}
   </div>
