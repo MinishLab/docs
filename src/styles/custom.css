@@ -1709,6 +1709,81 @@ main:has(.pkg-list) .hero-proof-icon {
   content: '■ Models';
 }
 
+/* Homepage: latest blog posts */
+.blog-strip {
+  margin: 1rem 0 2rem;
+}
+.blog-strip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 1rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.blog-strip-label {
+  font-weight: 500;
+  color: var(--retro-rust-text);
+}
+.blog-strip-all {
+  color: var(--sl-color-gray-3);
+  text-decoration: none;
+}
+.blog-strip-all:hover {
+  color: var(--retro-rust-text);
+}
+.blog-strip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin: 0 !important;
+}
+@media (max-width: 50rem) {
+  .blog-strip-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.blog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0 !important;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--retro-line);
+  background-color: var(--retro-card);
+  box-shadow: 6px 6px 0 var(--retro-shadow);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.blog-card:hover {
+  border-color: var(--retro-rust);
+  box-shadow: 6px 6px 0 var(--retro-rust);
+}
+.blog-card-date {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--sl-color-gray-3);
+}
+.blog-card-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--sl-color-white);
+}
+.blog-card-excerpt {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--sl-color-gray-3);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* Quieter star and download counts on the cards */
 [data-theme] .pkg-chip-stat {
   background: none;
