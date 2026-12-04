@@ -1,0 +1,49 @@
+---
+const models = [
+  {
+    name: 'blink',
+    description:
+      'Dense static embedding models for English, multilingual text and code. The best-performing static models on MTEB.',
+    logo: '/images/logos/blink_icon.svg',
+    logoDark: '/images/logos/blink_icon_dark.svg',
+    hubHref: 'https://huggingface.co/collections/minishlab/blink-6af55692b7d988a30e32bb0e',
+    hubLabel: 'Collection',
+    docsHref: '/packages/model2vec/models/',
+  },
+  {
+    name: 'shimmer',
+    description:
+      'A sparse retrieval model that is a drop-in replacement for BM25, with better retrieval performance.',
+    logo: '/images/logos/shimmer_icon.svg',
+    logoDark: '/images/logos/shimmer_icon_dark.svg',
+    hubHref: 'https://huggingface.co/minishlab/shimmer',
+    hubLabel: 'Model',
+    docsHref: '/packages/model2vec/inference/#sparse-retrieval',
+  },
+];
+---
+
+<div class="pkg-list model-list">
+  {models.map((model) => (
+    <div class="pkg-row">
+      <div class="pkg-row-main">
+        <a href={model.hubHref} target="_blank" rel="noopener noreferrer" class="pkg-icon-link" aria-label={`${model.name} on Hugging Face`}>
+          <span class="pkg-icon-wrap">
+            <img class="pkg-icon model-icon-light" src={model.logo} alt={`${model.name} logo`} loading="lazy" />
+            <img class="pkg-icon model-icon-dark" src={model.logoDark} alt="" loading="lazy" />
+          </span>
+        </a>
+        <a href={model.hubHref} target="_blank" rel="noopener noreferrer" class="pkg-row-info">
+          <div class="pkg-text">
+            <span class="pkg-name">{model.name}</span>
+            <span class="pkg-desc">{model.description}</span>
+          </div>
+        </a>
+        <div class="pkg-row-meta">
+          <a href={model.hubHref} target="_blank" rel="noopener noreferrer" class="pkg-chip pkg-chip-docs">{model.hubLabel}</a>
+          <a href={model.docsHref} class="pkg-chip pkg-chip-stat">Docs</a>
+        </div>
+      </div>
+    </div>
+  ))}
+</div>

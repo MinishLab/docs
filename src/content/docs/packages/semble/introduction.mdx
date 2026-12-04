@@ -5,7 +5,7 @@ sidebar:
   icon: open-book
 ---
 
-[Semble](https://github.com/MinishLab/semble) is a code search library built for agents. It returns the exact code snippets they need instantly, using ~99% fewer tokens than grep+read. Indexing and searching a full codebase end-to-end takes under a second for most repos, matching the retrieval quality of a code-specialized transformer while indexing ~380x faster and querying ~17x faster (see [benchmarks](/packages/semble/benchmarks/)). Everything runs on CPU with no API keys, GPU, or external services. Use it as an MCP server, a CLI tool via AGENTS.md, or a dedicated sub-agent, and any coding agent (Claude Code, Cursor, Codex, OpenCode, etc.) gets instant access to any repo.
+[Semble](https://github.com/MinishLab/semble) is a code search library built for agents. It returns the exact code snippets they need instantly, using ~99% fewer tokens than grep+read. Indexing and searching a full codebase end-to-end takes under a second for most repos, matching the retrieval quality of a code-specialized transformer while indexing ~750x faster and querying ~29x faster (see [benchmarks](/packages/semble/benchmarks/)). Everything runs on CPU with no API keys, GPU, or external services. Use it as an MCP server, a CLI tool via AGENTS.md, or a dedicated sub-agent, and any coding agent (Claude Code, Cursor, Codex, OpenCode, etc.) gets instant access to any repo.
 
 ## Quickstart
 
@@ -18,14 +18,14 @@ uv tool install semble
 semble install
 ```
 
-`semble install` detects your installed coding agents (Claude Code, Cursor, Codex, Gemini CLI, OpenCode, and [more](/packages/semble/installation/)) and lets you choose which integrations to enable: MCP server, CLI instructions in AGENTS.md, and a dedicated sub-agent. To undo, run `semble uninstall`. For sandboxed or scripted environments, see [unattended install](/packages/semble/installation/#unattended-install).
+`semble install` detects your installed coding agents (Claude Code, Cursor, Codex, Gemini CLI, OpenCode, and [more](/packages/semble/installation/)) and lets you choose which integrations to enable: MCP server, CLI instructions in AGENTS.md, a dedicated sub-agent, or a skill. To undo, run `semble uninstall`. For sandboxed or scripted environments, see [unattended install](/packages/semble/installation/#unattended-install).
 
 For manual setup (per-agent MCP config, AGENTS.md snippet, sub-agent files), see [Installation](/packages/semble/installation/).
 
 ## Main Features
 
 - **Fast**: indexes an average repo in ~500 ms and answers queries in ~1 ms, all on CPU.
-- **Accurate**: NDCG@10 of 0.854 on the [benchmarks](/packages/semble/benchmarks/), on par with code-specialized transformer models at a fraction of the size and cost.
+- **Accurate**: NDCG@10 of 0.850 on the [benchmarks](/packages/semble/benchmarks/), on par with code-specialized transformer models at a fraction of the size and cost.
 - **Token-efficient**: returns only the relevant chunks, using [~99% fewer tokens than grep+read](/packages/semble/benchmarks/#token-efficiency).
 - **Zero setup**: runs on CPU with no API keys, GPU, or external services required.
 - **MCP server**: works with Claude Code, Cursor, Codex, OpenCode, VS Code, and any other MCP-compatible agent.
@@ -40,9 +40,11 @@ Once connected, the agent has access to two tools:
 | `search` | Search a codebase with a natural-language or code query. Pass `repo` as a local path or an `https://` git URL (or a list of them to search several repos together) and `content` as `code`, `docs`, `config`, or `all` (default: `code`). |
 | `find_related` | Given a `file_path` and `line` number, return chunks semantically similar to the code at that location. |
 
+To share one server across agent sessions, run `semble --http`. See [Shared server (HTTP)](/packages/semble/installation/#shared-server-http).
+
 ## How it works
 
-Semble splits each file into code-aware chunks using [tree-sitter](https://github.com/tree-sitter/py-tree-sitter), then scores every query against the chunks with two complementary retrievers: static [Model2Vec](https://github.com/MinishLab/model2vec) embeddings using the code-specialized [potion-code-16M-v2](https://huggingface.co/minishlab/potion-code-16M-v2) model for semantic similarity, and BM25 for lexical matches on identifiers and API names. The two score lists are fused with Reciprocal Rank Fusion (RRF).
+Semble splits each file into code-aware chunks using [tree-sitter](https://github.com/tree-sitter/py-tree-sitter), then scores every query against the chunks with two complementary retrievers: static [Model2Vec](https://github.com/MinishLab/model2vec) embeddings using the code-specialized [blink-code-16M-int8](https://huggingface.co/minishlab/blink-code-16M-int8) model for semantic similarity, and BM25 for lexical matches on identifiers and API names. The two score lists are fused with Reciprocal Rank Fusion (RRF).
 
 After fusing, results are reranked with a set of code-aware signals:
 

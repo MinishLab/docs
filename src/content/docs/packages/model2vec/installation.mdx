@@ -19,12 +19,17 @@ Model2Vec has several optional dependencies that enhance its functionality. You 
 # For distillation
 pip install model2vec[distill]
 
-# For classifier training
+# For training and fine-tuning
 pip install model2vec[train]
 
-# For classifier inference
-pip install model2vec[inference]
+# For sparse retrieval models
+pip install model2vec[sparse]
+
+# For vocabulary quantization when loading a model
+pip install model2vec[quantization]
 
 # For onnx conversion
 pip install model2vec[onnx]
 ```
+
+Models trained with the `train` extra can be run with the base package, without `torch`.

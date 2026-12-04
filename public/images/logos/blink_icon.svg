@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 331 331" width="331" height="331" role="img">
+<title>blink</title>
+  <g stroke="#557A5B" stroke-width="19" stroke-linecap="round" fill="none">
+    <line x1="165.5" y1="51.5" x2="165.5" y2="97.5"/>
+    <line x1="165.5" y1="234.5" x2="165.5" y2="270"/>
+    <line x1="47.5" y1="165.5" x2="94.5" y2="165.5"/>
+    <line x1="236.5" y1="165.5" x2="284.5" y2="165.5"/>
+    <line x1="96" y1="96" x2="123.3" y2="123.3"/>
+    <line x1="235" y1="96" x2="207.7" y2="123.3"/>
+    <line x1="96" y1="235" x2="123.3" y2="207.7"/>
+    <line x1="235" y1="235" x2="207.7" y2="207.7"/>
+  </g>
+  <path fill="#D77A48" transform="translate(165.5 165.5)"
+        d="M0,-35 C3,-19 19,-3 35,0 C19,3 3,19 0,35 C-3,19 -19,3 -35,0 C-19,-3 -3,-19 0,-35 Z"/>
+</svg>

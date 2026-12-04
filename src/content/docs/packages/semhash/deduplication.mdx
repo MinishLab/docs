@@ -14,8 +14,8 @@ This is particularly useful for cleaning up datasets where you want to ensure th
 To use SemHash for deduplication, you first need to initialize a `SemHash` instance with your dataset.
 This will build an index, which can then be used for fast deduplication.
 You can set several parameters here, such as the model to use.
-The default model is `minishlab/potion-base-8M`, which is a lightweight model that works well for most English text datasets.
-For multilingual datasets, you can use `minishlab/potion-multilingual-128M`, which is optimized for multilingual data.
+The default model is `minishlab/blink-8M-int8`, which is a lightweight model that works well for most English text datasets.
+For multilingual datasets, you can use `minishlab/blink-multilingual-64M-int8`, which is optimized for multilingual data.
 Note that you can also use your own custom model, or any SentenceTransformer model.
 
 ```python
@@ -34,7 +34,7 @@ semhash = SemHash.from_records(records=texts)
 |-----------|------|---------|-------------|
 | `records` | `Sequence[Record]` | | A list of records (strings or dictionaries). |
 | `columns` | `Sequence[str] \| None` | `None` | Columns to featurize if records are dictionaries. |
-| `model` | `Encoder \| None` | `None` | Optional Encoder model. If `None`, uses the default (minishlab/potion-base-8M). |
+| `model` | `Encoder \| None` | `None` | Optional Encoder model. If `None`, uses the default (minishlab/blink-8M-int8). |
 | `ann_backend` | `Backend \| str` | `Backend.USEARCH` | The ANN backend to use for similarity search. Options include `Backend.USEARCH` (default), `Backend.FAISS`, `Backend.BASIC` (exact search), and others supported by Vicinity. |
 | `**kwargs` | `Any` | | Additional keyword arguments to pass to the Vicinity index (e.g., backend-specific parameters). |
 

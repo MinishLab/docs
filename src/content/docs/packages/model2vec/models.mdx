@@ -7,24 +7,24 @@ sidebar:
 
 ## Model List
 
-We provide a number of models that can be used out of the box. These models are available on the [HuggingFace hub](https://huggingface.co/collections/minishlab/model2vec-base-models-66fd9dd9b7c3b3c0f25ca90e) and can be loaded using the `from_pretrained` method. The models are listed below:
+We provide a number of models that can be used out of the box. These models are available on the [HuggingFace hub](https://huggingface.co/collections/minishlab/blink-6af55692b7d988a30e32bb0e) and can be loaded using the `from_pretrained` method. The models are listed below:
 
+| Model                                                                 | Language     | Base model                                                       | Params  | Task             |
+|-----------------------------------------------------------------------|--------------|------------------------------------------------------------------|---------|------------------|
+| [blink-8M](https://huggingface.co/minishlab/blink-8M)                 | English      | [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) | 7.7M    | General          |
+| [blink-multilingual-64M](https://huggingface.co/minishlab/blink-multilingual-64M) | Multilingual | [bge-m3](https://huggingface.co/BAAI/bge-m3)        | 64.0M   | General          |
+| [blink-code-16M](https://huggingface.co/minishlab/blink-code-16M)     | Code         | [CodeRankEmbed](https://huggingface.co/nomic-ai/CodeRankEmbed)   | 16.0M   | Code             |
+| [shimmer](https://huggingface.co/minishlab/shimmer)                   | English      | [blink-8M](https://huggingface.co/minishlab/blink-8M)            | 76k     | Sparse retrieval |
 
-| Model                                                                 | Language    | Sentence Transformer                                            | Params  | Task      |
-|-----------------------------------------------------------------------|------------|-----------------------------------------------------------------|---------|-----------|
-| [potion-base-32M](https://huggingface.co/minishlab/potion-base-32M)   | English    | [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) | 32.3M   | General   |
-| [potion-multilingual-128M](https://huggingface.co/minishlab/potion-multilingual-128M) | Multilingual | [bge-m3](https://huggingface.co/BAAI/bge-m3)      | 128M    | General   |
-| [potion-retrieval-32M](https://huggingface.co/minishlab/potion-retrieval-32M) | English    | [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) | 32.3M   | Retrieval |
-| [potion-base-8M](https://huggingface.co/minishlab/potion-base-8M)     | English    | [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) | 7.5M    | General   |
-| [potion-base-4M](https://huggingface.co/minishlab/potion-base-4M)     | English    | [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) | 3.7M    | General   |
-| [potion-base-2M](https://huggingface.co/minishlab/potion-base-2M)     | English    | [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) | 1.8M    | General   |
+The blink models are also available as [int8 versions](https://huggingface.co/collections/minishlab/blink-int8-6b0567c3ced813835f1dabc5), which are 4x smaller with the same scores. Our older [potion models](https://huggingface.co/collections/minishlab/potion-6721e0abd4ea41881417f062) are still available on the hub.
 
 ## Recommended Models
 
 Which model is best for you depends on your use case. We recommend the following models:
-- **General Use (English)**: [potion-base-32M](https://huggingface.co/minishlab/potion-base-32M)  is the most performant model for general English tasks.
-- **General Use (Multilingual)**: [potion-multilingual-128M](https://huggingface.co/minishlab/potion-multilingual-128M) is the best choice for multilingual tasks.
-- **Retrieval (English)**: [potion-retrieval-32M](https://huggingface.co/minishlab/potion-retrieval-32M) is optimized for English retrieval tasks and is the best choice for this use case.
-- **Lightweight (English)**: [potion-base-8M](https://huggingface.co/minishlab/potion-base-8M) is the best choice for lightweight applications since it's only ~30mb on disk.
+- **General Use (English)**: [blink-8M](https://huggingface.co/minishlab/blink-8M) is the most performant static model for English, including retrieval.
+- **General Use (Multilingual)**: [blink-multilingual-64M](https://huggingface.co/minishlab/blink-multilingual-64M) is the best choice for multilingual tasks.
+- **Code**: [blink-code-16M](https://huggingface.co/minishlab/blink-code-16M) is the best choice for code retrieval.
+- **Sparse retrieval (English)**: [shimmer](https://huggingface.co/minishlab/shimmer) is a drop-in replacement for BM25, and can be stored in any inverted index. Load it with `SparseStaticModel` (see [Inference](/packages/model2vec/inference/#sparse-retrieval)).
+- **Smallest footprint**: the [int8 versions](https://huggingface.co/collections/minishlab/blink-int8-6b0567c3ced813835f1dabc5) of the blink models are 4x smaller with the same scores.
 
-Note that all our models are the same speed, so you can choose the model based on your size and performance requirements.
+Note that all our dense models are the same speed, so you can choose the model based on your size and performance requirements.

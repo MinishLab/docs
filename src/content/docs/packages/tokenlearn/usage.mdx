@@ -7,10 +7,9 @@ sidebar:
 
 [Tokenlearn](https://github.com/MinishLab/tokenlearn) is a method for pre-training [Model2Vec](https://github.com/MinishLab/model2vec) models.
 It uses a pre-distilled Model2Vec model and pre-trains it on a large corpus of mean embeddings from a teacher model.
+The original version, used to train the first [Potion](https://huggingface.co/collections/minishlab/potion-6721e0abd4ea41881417f062) models, is described in our [original blogpost](/blog/2024-10-29-tokenlearn-blogpost/). The current version, used to train [potion-multilingual-128M](https://huggingface.co/minishlab/potion-multilingual-128M), is covered in our [Tokenlearn 2.0 post](/blog/2025-05-31-tokenlearn-release/).
 
 ## Quick Start
-
-### Installation
 
 Install Tokenlearn with the following command:
 
@@ -18,22 +17,33 @@ Install Tokenlearn with the following command:
 pip install tokenlearn
 ```
 
-### Creating Features
+Tokenlearn consists of two steps: **featurize** (create mean token embeddings from a sentence transformer) and **train** (pre-train a static Model2Vec model using those embeddings as targets).
 
-Create features with the following command:
+## Featurize
+
+Use the `tokenlearn.featurize` CLI to create a featurized dataset from any HuggingFace dataset:
+
+```bash
+python -m tokenlearn.featurize \
+    --model-name "baai/bge-base-en-v1.5" \
+    --dataset-path "allenai/c4" \
+    --dataset-name "en" \
+    --dataset-split "train" \
+    --output-dir "data/c4_features"
+```
+
+The output is a standard HuggingFace dataset saved to `--output-dir`. You can optionally push it to the Hub after featurizing:
 
 ```bash
 python -m tokenlearn.featurize \
     --model-name "baai/bge-base-en-v1.5" \
     --output-dir "data/c4_features" \
-    --dataset-path "allenai/c4" \
-    --dataset-name "en" \
-    --dataset-split "train"
+    --push-to-hub "username/my-featurized-dataset"
 ```
 
-### Training a Model
+## Train
 
-Train a model with the following command:
+Use the `tokenlearn.train` CLI to train a Model2Vec model on a featurized dataset:
 
 ```bash
 python -m tokenlearn.train \
@@ -41,3 +51,59 @@ python -m tokenlearn.train \
     --data-path "data/c4_features" \
     --save-path "<path-to-save-model>"
 ```
+
+`--data-path` also accepts a HuggingFace Hub repo ID:
+
+```bash
+python -m tokenlearn.train \
+    --model-name "baai/bge-base-en-v1.5" \
+    --data-path "username/my-featurized-dataset" \
+    --save-path "<path-to-save-model>"
+```
+
+Training produces two models:
+- The base trained model.
+- The base model with weighting applied. This is the model to use for downstream tasks.
+
+> **Note**: the code assumes the padding token ID in your tokenizer is 0. If this is not the case, you will need to modify the code.
+
+## Evaluation
+
+To evaluate a trained model, install the optional evaluation dependencies:
+
+```bash
+pip install evaluation@git+https://github.com/MinishLab/evaluation@main
+```
+
+<details>
+<summary>Show evaluation code</summary>
+
+```python
+from model2vec import StaticModel
+
+from evaluation import CustomMTEB, get_tasks, parse_mteb_results, make_leaderboard, summarize_results
+from mteb import ModelMeta
+
+# Get all available tasks
+tasks = get_tasks()
+evaluation = CustomMTEB(tasks=tasks)
+
+# Load a trained model
+model_name = "tokenlearn_model"
+model = StaticModel.from_pretrained(model_name)
+
+# Optionally, add model metadata in MTEB format
+model.mteb_model_meta = ModelMeta(
+    name=model_name, revision="no_revision_available", release_date=None, languages=None
+)
+
+# Run the evaluation
+results = evaluation.run(model, eval_splits=["test"], output_folder="results")
+
+# Parse and print results
+parsed_results = parse_mteb_results(mteb_results=results, model_name=model_name)
+task_scores = summarize_results(parsed_results)
+print(make_leaderboard(task_scores))
+```
+
+</details>
