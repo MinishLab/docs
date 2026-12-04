@@ -11,7 +11,7 @@ To load a pre-trained model, you can use the `StaticModel.from_pretrained` metho
 ```python
 from model2vec import StaticModel
 
-model = StaticModel.from_pretrained("minishlab/potion-base-8M")
+model = StaticModel.from_pretrained("minishlab/blink-8M")
 ```
 
 <details>
@@ -22,14 +22,15 @@ model = StaticModel.from_pretrained("minishlab/potion-base-8M")
 |-----------|------|---------|-------------|
 | `path` | `PathLike` | | The path to load your static model from. |
 | `token` | `str \| None` | `None` | The Hugging Face token to use when loading a private model. If not provided, no token is used. |
-| `normalize` | `bool \| None` | `None` | Whether to normalize the embeddings after loading. If `True`, embeddings will be normalized; if `False`, they won't. If `None`, the model's default behavior applies. |
+| `normalize` | `bool \| None` | `None` | Whether to normalize the embeddings. If not passed, the value from the model's config is used, falling back to `False` if the config does not specify one. |
 | `subfolder` | `str \| None` | `None` | The subfolder within the repository or local directory to load the model from. Leave as `None` to load from the root. |
-| `quantize_to` | `str \| DType \| None` | `None` | The data type to quantize the model to (e.g., `"float16"` or a `torch.dtype`). If a string is passed, it's converted to the corresponding `DType`. Set to `None` for no quantization. |
+| `quantize_to` | `str \| DType \| None` | `None` | The data type to quantize the model to (e.g., `"int8"` or `"float32"`). If a string is passed, it's converted to the corresponding `DType`. Set to `None` for no quantization. |
 | `dimensionality` | `int \| None` | `None` | The dimensionality to load the model at. If `None`, uses the model's inherent dimensionality. Useful when loading a model with reduced dimensions (e.g., trained via PCA or MRL). |
+| `vocabulary_quantization` | `int \| None` | `None` | The number of clusters to use for vocabulary quantization. Requires the `quantization` extra. If `None`, the vocabulary is not quantized. |
+| `max_length` | `int \| None` | | The default maximum sequence length (in tokens) for `encode`. If not passed, the value from the model's config is used, falling back to `512`. Pass `None` to disable truncation. |
+| `force_download` | `bool` | `True` | Whether to force the download of the model. If `False`, the model is only downloaded if it is not already in the cache. |
 
 </details>
-
-
 
 ## Creating Mean Embeddings
 
@@ -37,10 +38,11 @@ To create mean embeddings, you can use the `encode` method of the `StaticModel` 
 ```python
 from model2vec import StaticModel
 
-model = StaticModel.from_pretrained("minishlab/potion-base-8M")
+model = StaticModel.from_pretrained("minishlab/blink-8M")
 embeddings = model.encode(["Hello world", "Static embeddings are great!"])
 ```
 
+Encoding runs in Rust through [model2vec-rs](/packages/model2vec-rs/usage/), which handles batching and parallelism.
 
 <details>
 <summary>Parameters</summary>
@@ -48,13 +50,10 @@ embeddings = model.encode(["Hello world", "Static embeddings are great!"])
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `sentences` | `Sequence[str]` | | The list of sentences to encode. You can also pass a single sentence. |
-| `show_progress_bar` | `bool` | `False` | Whether to show the progress bar. |
-| `max_length` | `int \| None` | `512` | The maximum length of the sentences. Any tokens beyond this length will be truncated. If this is None, no truncation is done. |
-| `batch_size` | `int` | `1024` | The batch size to use. |
-| `use_multiprocessing` | `bool` | `True` | Whether to use multiprocessing. By default, this is enabled for inputs > multiprocessing_threshold sentences and disabled otherwise. |
-| `multiprocessing_threshold` | `int` | `10000` | The threshold in number of sentences for using multiprocessing. |
-| `kwargs` | `Any` | | Any additional arguments. These are ignored. |
+| `sentences` | `str \| Sequence[str]` | | The list of sentences to encode. You can also pass a single sentence, in which case a single vector is returned. |
+| `max_length` | `int \| None` | | The maximum length of the sentences. Any tokens beyond this length will be truncated. If `None`, no truncation is done. If not passed, the model's `max_length` is used. |
+| `normalize` | `bool \| None` | `None` | Whether to normalize the resulting embeddings. If not passed, the model's `normalize` setting is used. |
+| `kwargs` | `Any` | | Any additional arguments. These are ignored. The removed `batch_size`, `show_progress_bar`, `use_multiprocessing` and `multiprocessing_threshold` arguments raise a `DeprecationWarning`. |
 
 </details>
 
@@ -63,8 +62,9 @@ To create sequence embeddings, you can use the `encode_as_sequence` method of th
 
 ```python
 from model2vec import StaticModel
-model = StaticModel.from_pretrained("minishlab/potion-base-8M")
-embeddings = model.encode_as_sequence(["Hello world", "Static embeddings are great!"], mode="sequence")
+
+model = StaticModel.from_pretrained("minishlab/blink-8M")
+embeddings = model.encode_as_sequence(["Hello world", "Static embeddings are great!"])
 ```
 
 
@@ -74,12 +74,42 @@ embeddings = model.encode_as_sequence(["Hello world", "Static embeddings are gre
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `sentences` | `Sequence[str]` | | The list of sentences to encode. You can also pass a single sentence. |
-| `show_progress_bar` | `bool` | `False` | Whether to show the progress bar. |
-| `max_length` | `int \| None` | `512` | The maximum length of the sentences. Any tokens beyond this length will be truncated. If this is None, no truncation is done. |
-| `batch_size` | `int` | `1024` | The batch size to use. |
-| `use_multiprocessing` | `bool` | `True` | Whether to use multiprocessing. By default, this is enabled for inputs > multiprocessing_threshold sentences and disabled otherwise. |
-| `multiprocessing_threshold` | `int` | `10000` | The threshold in number of sentences for using multiprocessing. |
-| `kwargs` | `Any` | | Any additional arguments. These are ignored. |
+| `sentences` | `str \| list[str]` | | The list of sentences to encode. You can also pass a single sentence. |
+| `max_length` | `int \| None` | `None` | The maximum length of the sentences. Any tokens beyond this length will be truncated. Unlike `encode`, this ignores the model's `max_length`: if `None`, no truncation is done. |
+| `kwargs` | `Any` | | Any additional arguments. These are ignored. The removed `batch_size`, `show_progress_bar`, `use_multiprocessing` and `multiprocessing_threshold` arguments raise a `DeprecationWarning`. |
 
 </details>
+
+## Sparse Retrieval
+
+Sparse models such as [shimmer](https://huggingface.co/minishlab/shimmer) can be stored in any inverted index, just like BM25, but need no corpus statistics. Install the `sparse` extra with:
+
+```bash
+pip install model2vec[sparse]
+```
+
+Then encode documents and queries, and score them with a dot product:
+
+```python
+from model2vec.sparse import SparseStaticModel
+
+model = SparseStaticModel.from_pretrained("minishlab/shimmer")
+
+documents = model.encode_document(["It's dangerous to go alone!", "It's a secret to everybody."])
+queries = model.encode_query(["Is it safe to go alone?"])
+
+scores = queries @ documents.T
+```
+
+`encode_document` and `encode_query` return `scipy.sparse` CSR matrices over the tokens of the model's vocabulary. `encode` is the same as `encode_document`. All three take a single text or a list of texts, and an optional `max_length`.
+
+## Dtypes
+
+`encode` works natively with `float32` and `int8` embeddings. Models in other dtypes still work, but are cast to `float32` when the Rust backend is built, which costs an extra copy of the embeddings. For `float16` models, we recommend loading them as `int8`, and for `float64` models as `float32`:
+
+```python
+from model2vec import StaticModel
+
+# A float16 model, loaded as int8
+model = StaticModel.from_pretrained("path/to/float16-model", quantize_to="int8")
+```

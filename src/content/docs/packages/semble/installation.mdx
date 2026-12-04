@@ -13,11 +13,12 @@ sidebar:
 
 ## Recommended: `semble install`
 
-The interactive installer detects your installed agents and configures any combination of three integrations globally:
+The interactive installer detects your installed agents and configures any combination of four integrations globally:
 
 - **MCP server**: exposes Semble as a native tool your agent can call directly.
 - **Instructions**: adds CLI usage guidance to your agent's config file (`CLAUDE.md`, `AGENTS.md`, etc.).
 - **Sub-agent**: installs a dedicated `semble-search` sub-agent for harnesses that support it.
+- **Skill**: installs a `semble` skill plus a one-line pointer to it in AGENTS.md / CLAUDE.md, as an alternative to the full instructions. Off by default.
 
 Install the CLI with [uv](https://docs.astral.sh/uv/getting-started/installation/), then run:
 
@@ -45,7 +46,7 @@ semble install --agent claude pi --type mcp subagent --yes
 ```
 
 - `--agent`: one or more agent ids (the lowercase form of the names above, e.g. `claude`, `codex`, `pi`).
-- `--type`: one or more of `mcp`, `instructions`, `subagent`, or `all` (default: all). Requires `--agent`.
+- `--type`: one or more of `mcp`, `instructions`, `subagent`, `skill`, or `all` (default: all but `skill`). Requires `--agent`.
 - `-y`/`--yes`: skip the confirmation prompt. Requires `--agent` for a fully non-interactive run.
 
 `semble uninstall` accepts the same flags.
@@ -361,6 +362,34 @@ claude mcp add semble -s user -- uvx --from "semble[mcp]" semble --content all
 
 Indexes stay in memory for the lifetime of the server. To free memory while idle, set `SEMBLE_MCP_IDLE_TIMEOUT` to a number of seconds; indexes unused for that long are dropped from memory and reloaded from the disk cache on the next search.
 
+#### Shared server (HTTP)
+
+By default each agent session starts its own Semble process. To share one server (and one copy of the model and indexes) across sessions, start it yourself over HTTP:
+
+```bash
+uvx --from "semble[mcp]" semble --http --port 8000
+```
+
+It listens on `127.0.0.1` only. Then point your agents at `http://127.0.0.1:8000/mcp` instead of the `uvx` command:
+
+```bash
+# Claude Code
+claude mcp add --transport http semble -s user http://127.0.0.1:8000/mcp
+```
+
+```json
+// Cursor (~/.cursor/mcp.json)
+{ "mcpServers": { "semble": { "url": "http://127.0.0.1:8000/mcp" } } }
+```
+
+```toml
+# Codex (~/.codex/config.toml)
+[mcp_servers.semble]
+url = "http://127.0.0.1:8000/mcp"
+```
+
+Relative `repo` paths resolve against the directory the server was started in, so agents should pass absolute paths. `semble install` only sets up the stdio server.
+
 ### Instructions (AGENTS.md / CLAUDE.md)
 
 Add the snippet below to your `AGENTS.md`, `CLAUDE.md`, or equivalent so your agent knows when and how to call the Semble CLI:
@@ -435,6 +464,24 @@ Sub-agents typically cannot call MCP tools directly, so for harnesses that suppo
 | Kilo Code | `kilo.md` | `~/.config/kilo/agents/semble-search.md` |
 
 Source files are in [`src/semble/agents/`](https://github.com/MinishLab/semble/tree/main/src/semble/agents) in the Semble repository.
+
+### Skill
+
+For harnesses that support [Agent Skills](https://agentskills.io), you can install a `semble` skill instead of the AGENTS.md instructions. Copy [`src/semble/agents/skill.md`](https://github.com/MinishLab/semble/blob/main/src/semble/agents/skill.md) to the destination below as `SKILL.md`:
+
+| Agent | Destination |
+|---|---|
+| Claude Code | `~/.claude/skills/semble/SKILL.md` |
+| Qwen Code | `~/.qwen/skills/semble/SKILL.md` |
+| Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Pi, Kilo Code | `~/.agents/skills/semble/SKILL.md` |
+
+`~/.agents/skills` is shared between agents, so uninstalling the skill for one of them removes it for all of them.
+
+Agents rarely load a skill on their own, so also add this line to your AGENTS.md / CLAUDE.md (`semble install` does this for you):
+
+```markdown
+Use the `semble` skill for code search instead of Grep or Glob.
+```
 
 ## Updating Semble
 

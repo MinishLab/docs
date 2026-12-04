@@ -16,7 +16,7 @@ The following code snippet shows how to load a Model2Vec model into a Sentence T
 from sentence_transformers import SentenceTransformer
 
 # Load a Model2Vec model from the Hub
-model = SentenceTransformer("minishlab/potion-base-8M")
+model = SentenceTransformer("minishlab/blink-8M")
 # Make embeddings
 embeddings = model.encode(["It's dangerous to go alone!", "It's a secret to everybody."])
 ```
@@ -45,7 +45,7 @@ from langchain_community.vectorstores import FAISS
 from langchain.schema import Document
 
 # Initialize a Model2Vec embedder
-embedder = Model2vecEmbeddings("minishlab/potion-base-8M")
+embedder = Model2vecEmbeddings("minishlab/blink-8M")
 
 # Create some example texts
 texts = [
@@ -75,7 +75,7 @@ Model2Vec can be used in [txtai](https://github.com/neuml/txtai) for text embedd
 from txtai import Embeddings
 
 # Load a model2vec model
-embeddings = Embeddings(path="minishlab/potion-base-8M", method="model2vec", backend="numpy")
+embeddings = Embeddings(path="minishlab/blink-8M", method="model2vec", backend="numpy")
 
 # Create some example texts
 texts = ["Enduring Stew", "Hearty Elixir", "Mighty Mushroom Risotto", "Spicy Meat Skewer", "Chilly Fruit Salad"]
@@ -90,7 +90,7 @@ result = embeddings.search("Risotto", 1)
 
 ## Chonkie
 
-Model2Vec is the default model for semantic chunking in [Chonkie](https://github.com/chonkie-inc/chonkie). To use Model2Vec for semantic chunking in Chonkie, simply install Chonkie with `pip install chonkie[semantic]` and use one of the `potion` models in the `SemanticChunker` class. The following code snippet shows how to use Model2Vec in Chonkie:
+Model2Vec is the default model for semantic chunking in [Chonkie](https://github.com/chonkie-inc/chonkie). To use Model2Vec for semantic chunking in Chonkie, simply install Chonkie with `pip install chonkie[semantic]` and use one of our models in the `SemanticChunker` class. The following code snippet shows how to use Model2Vec in Chonkie:
 
 ```python
 from chonkie import SDPMChunker
@@ -98,9 +98,9 @@ from chonkie import SDPMChunker
 # Create some example text to chunk
 text = "It's dangerous to go alone! Take this sword."
 
-# Initialize the SemanticChunker with a potion model
+# Initialize the SemanticChunker with a Model2Vec model
 chunker = SDPMChunker(
-    embedding_model="minishlab/potion-base-8M",
+    embedding_model="minishlab/blink-8M",
     similarity_threshold=0.3
 )
 
@@ -117,7 +117,7 @@ The following snippet shows how to use Model2Vec in BERTopic:
 from bertopic import BERTopic
 from model2vec import StaticModel
 
-embedding_model = StaticModel.from_pretrained("minishlab/potion-base-8M")
+embedding_model = StaticModel.from_pretrained("minishlab/blink-8M")
 
 topic_model = BERTopic(embedding_model=embedding_model)
 ```
@@ -131,7 +131,7 @@ The following snippet shows how to use Model2Vec in KeyBert:
 from keybert import KeyBERT
 from model2vec import StaticModel
 
-embedding_model = StaticModel.from_pretrained("minishlab/potion-base-8M")
+embedding_model = StaticModel.from_pretrained("minishlab/blink-8M")
 kw_model = KeyBERT(embedding_model)
 ```
 
@@ -183,6 +183,12 @@ console.log(embeddings.tolist()); // output matches python version
 
 Note that this requires that the Model2Vec has a `model.onnx` file and several required tokenizers file. To generate these for a model that does not have them yet, the following code snippet can be used:
 
-```bash
-python scripts/export_to_onnx.py --model_path <path-to-a-model2vec-model> --save_path "<path-to-save-the-onnx-model>"
+```python
+from model2vec import StaticModel
+from model2vec.onnx import export_model_to_onnx
+
+model = StaticModel.from_pretrained("<path-to-a-model2vec-model>")
+export_model_to_onnx(model, "<path-to-save-the-onnx-model>")
 ```
+
+This requires the `onnx` extra (`pip install model2vec[onnx]`).

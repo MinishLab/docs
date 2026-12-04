@@ -5,8 +5,7 @@ sidebar:
   icon: open-book
 ---
 
-[Model2Vec](https://github.com/MinishLab/model2vec) is a technique to turn any sentence transformer into a really small static model, reducing model size by a factor up to 50 and making the models up to 500 times faster, with a small drop in performance. Our best model is the most performant static embedding model in the world.
-For a full list of our models, check out our [HuggingFace Hub page](https://huggingface.co/minishlab).
+[Model2Vec](https://github.com/MinishLab/model2vec) is a library for static models: dense embeddings, sparse retrieval and classifiers that look up a vector per token instead of running a transformer. They're up to 30,000 times faster than transformer-based embeddings on a CPU, and small enough to ship anywhere. Our [best dense model](https://huggingface.co/minishlab/blink-8M) is the strongest static embedding model in the world, and our sparse model is a drop-in replacement for BM25 that outperforms it on most retrieval benchmarks. See our [results](/packages/model2vec/results/) and [models](/packages/model2vec/models/).
 
 ## Quick Start
 
@@ -15,16 +14,39 @@ Install Model2Vec with the following command:
 pip install model2vec
 ```
 
-Then, you can use it like this:
+Then, load one of our [pre-trained models](/packages/model2vec/models/) and make embeddings, which you can use for retrieval, classification, clustering or RAG:
 
 ```python
 from model2vec import StaticModel
 
-model = StaticModel.from_pretrained("minishlab/potion-base-8M")
-embeddings = model.encode(["Hello world", "Static embeddings are great!"])
+model = StaticModel.from_pretrained("minishlab/blink-8M")
+embeddings = model.encode(["It's dangerous to go alone!", "It's a secret to everybody."])
+```
+
+For sparse retrieval, install the `sparse` extra with `pip install model2vec[sparse]`, then encode documents and queries and score them with a dot product:
+
+```python
+from model2vec.sparse import SparseStaticModel
+
+model = SparseStaticModel.from_pretrained("minishlab/shimmer")
+
+documents = model.encode_document(["It's dangerous to go alone!", "It's a secret to everybody."])
+queries = model.encode_query(["Is it safe to go alone?"])
+
+scores = queries @ documents.T
 ```
 
 For advanced usage, check out the other documentation pages.
+
+## Main Features
+
+- **Dense and sparse models**: dense embeddings for semantic search, classification and clustering, and sparse models for inverted-index retrieval as a replacement for BM25.
+- **Multilingual and code**: [blink-multilingual-64M](https://huggingface.co/minishlab/blink-multilingual-64M) reaches 99% of the performance of [LaBSE](https://huggingface.co/sentence-transformers/LaBSE) on MMTEB, and [blink-code-16M](https://huggingface.co/minishlab/blink-code-16M) outperforms BM25 on code retrieval (CoIR). See our [results](/packages/model2vec/results/).
+- **Small**: our [best dense model](https://huggingface.co/minishlab/blink-8M) has 7.7M parameters and is ~30 MB on disk. Our sparse model, [shimmer](https://huggingface.co/minishlab/shimmer), has 76k parameters and is under 1 MB.
+- **Fast on CPU**: encoding is a token lookup and a sum, done in Rust by [model2vec-rs](/packages/model2vec-rs/usage/).
+- **Lightweight dependencies**: the base package needs no `torch` or `transformers`, just `numpy`, `tokenizers` and the Rust backend.
+- **Fine-tuning**: fine-tune models for classification, similarity, regression or pair similarity, and run them without `torch`. A fine-tuned classifier scores within 1 point of a fully fine-tuned [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) over 26 datasets, while running about 300 times faster (see our [training results](/packages/model2vec/results/#training-results)).
+- **Integrations**: load models directly in [Sentence Transformers](https://github.com/UKPLab/sentence-transformers) and [LangChain](https://github.com/langchain-ai/langchain), and share them on the HuggingFace hub with `from_pretrained` and `push_to_hub`. See our [integrations docs](/packages/model2vec/integrations/).
 
 ## How Mode2Vec works
 
@@ -48,7 +70,7 @@ Note that applying PCA improves performance even if we don't reduce dimensionali
 - **Quantization (optional):** after distilling the model, we can optionally quantize the embeddings to 16-bit floats or 8-bit integers, reducing model size by a factor of 2x-4x with minimal performance loss.
 We can also quantize the vocabulary itself, by clustering embeddings using k-means and merging them, effectively compressing the vocabulary without throwing away coverage.
 - **Pre-training (optional):** after distillation, we can optionally pre-train the model on a large corpus of mean embeddings from the base model using [Tokenlearn](https://github.com/MinishLab/tokenlearn).
-This is how our [Potion models](https://huggingface.co/collections/minishlab/potion-6721e0abd4ea41881417f062) are created.
+This is how our original [Potion models](https://huggingface.co/collections/minishlab/potion-6721e0abd4ea41881417f062) were created.
 This process consists of the following steps:
     - Featurization: a large corpus (e.g. a portion of [C4](https://huggingface.co/datasets/allenai/c4)) is embedded with the base Sentence Transformer to obtain target sentence embeddings.
     - Training: The Model2Vec model is trained to minimize the MSE loss between its sentence representations (mean of token vectors) and the base model's target embeddings.

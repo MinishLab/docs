@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+<title>Shimmer</title>
+<g transform="translate(128 128)">
+<g fill="#557A5B" fill-opacity="0.28">
+<circle cx="0" cy="-96" r="4.5"/>
+<circle cx="-32" cy="-64" r="4.5"/>
+<circle cx="0" cy="-64" r="4.5"/>
+<circle cx="-64" cy="-32" r="4.5"/>
+<circle cx="32" cy="-32" r="4.5"/>
+<circle cx="64" cy="-32" r="4.5"/>
+<circle cx="-96" cy="0" r="4.5"/>
+<circle cx="-64" cy="0" r="4.5"/>
+<circle cx="96" cy="0" r="4.5"/>
+<circle cx="-32" cy="32" r="4.5"/>
+<circle cx="32" cy="32" r="4.5"/>
+<circle cx="64" cy="32" r="4.5"/>
+<circle cx="-32" cy="64" r="4.5"/>
+<circle cx="0" cy="64" r="4.5"/>
+<circle cx="32" cy="64" r="4.5"/>
+</g>
+<g fill="#557A5B">
+<circle cx="64" cy="0" r="12"/>
+<circle cx="-64" cy="32" r="10"/>
+<circle cx="0" cy="96" r="9"/>
+<circle cx="-32" cy="-32" r="8"/>
+<circle cx="32" cy="-64" r="7"/>
+</g>
+<path d="M0,-30 Q6,-6 30,0 Q6,6 0,30 Q-6,6 -30,0 Q-6,-6 0,-30Z" fill="#E8733A"/>
+</g></svg>
