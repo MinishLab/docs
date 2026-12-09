@@ -29,26 +29,29 @@ Model2Vec models learn a form of IDF weight during training. After training, fre
 
 ## Encoding documents
 
-A document $d$ can be viewed as a bag of tokens. Let $f_{d,t}$ be the number of times token $t$ occurs in $d$. The document score for a token can then be represented as:
+A document $d$ can be viewed as a bag of tokens. Let $f_{d,t}$ be the number of times token $t$ occurs in $d$. We first sum all the codes of all tokens in the document, and raise each entry of the resulting vector to the power $\gamma$. This gives a vector $s_d$ with a score for every token in the vocabulary:
 
 $$
-p_d = \Big(\sum_t f_{d,t} \, c_t\Big)^{0.7}
+s_d = \Big(\sum_t f_{d,t} \, c_t\Big)^{\gamma}
 $$
 
-Note that the token scores are sum-pooled over all other tokens. For example, a document containing the word "cat" together with many other animals, might have a very high score for "cat", because all of the other terms also boost cat.
-We then divide this score by the length of the document. The length is not the number of tokens, but the sum of the values its tokens assign to themselves. Because these values are equal to the norms of the original model, this plays the role of a frequency penalty; more frequent or less valuable tokens will count for less.
+Note that we sum all evidence over all tokens. For example, a document containing the word "cat" together with many other animals might have a very high score for "cat", because all of the other terms also boost cat.
+
+Next, we compute the mass of the document, a single number, raised to the power $\alpha$:
 
 $$
-L_d = \sum_t f_{d,t} \, c_t[t]
+M_d = \Big(\sum_t f_{d,t} \, c_t[t]\Big)^{\alpha}
 $$
 
-We divide by this length to the power $\alpha$, and, like in BM25, saturate the result:
+The mass plays the role of document length in BM25. It is not the number of tokens, but the sum of the values its tokens assign to themselves; the values tokens assign to their neighbours do not count. Because these values are equal to the norms of the original model, frequent tokens such as stopwords add little to the mass. A document is thus not penalized for containing many of them; its mass mostly reflects its informative tokens.
+
+We then divide the summed codes by the mass, and, like in BM25, saturate the result:
 
 $$
-w_d = \frac{p_d}{L_d^{\alpha}}, \qquad d[i] = \frac{w_d[i] \, (k_1 + 1)}{w_d[i] + k_1}
+w_d = \frac{s_d}{M_d}, \qquad d[i] = \frac{w_d[i] \, (k_1 + 1)}{w_d[i] + k_1}
 $$
 
-Unlike in BM25, the length normalization happens before saturation. By default, $\alpha = 0.4$ and $k_1 = 0.2$.
+Note that, unlike in BM25, length normalization happens before saturation. By default, $\gamma = 0.7$, $\alpha = 0.4$ and $k_1 = 0.2$.
 
 ## Encoding queries
 
