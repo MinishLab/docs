@@ -12,7 +12,7 @@ We recently released [shimmer](https://huggingface.co/minishlab/shimmer), our fi
 
 Like in SPLADE, each output dimension of shimmer corresponds to a token in its vocabulary. The sparse embeddings in shimmer are therefore a square matrix of shape (vocabulary size, vocabulary size). We build this matrix directly from the embeddings of a dense static model, for shimmer this model was [blink-8M](https://huggingface.co/minishlab/blink-8M), without any gradients or training.
 
-The sparse matrix is created as follows: each token activates itself, but also the tokens closest to it in the embedding space. This is a form of static term expansion, and lets a document that contains "cat" also match a query for "dog", which plain BM25 can't do.
+The sparse matrix is created as follows: each token activates itself, but also the tokens closest to it in the embedding space. This is a form of static term expansion, and lets a document that contains "dog" also match a query for "canine", which plain BM25 can't do.
 
 More formally, let $e_t$ be the embedding of token $t$, and $n_t = \lVert e_t \rVert$ its norm. For each token, we take its $k$ nearest neighbours $N(t)$ by cosine similarity. The code $c_t$ of token $t$ is then:
 
@@ -27,6 +27,8 @@ and 0 everywhere else. Here:
 
 Model2Vec models learn a form of IDF weight during training. After training, frequent tokens have small norms, and thus small codes. By default, we use $k = 15$, and $\tau = 0.4$. This means that, at most, a token will have 15 neighbors, although many tokens actually have far fewer.
 
+![The codes of "dangerous", "dog" and "the" in shimmer: "dangerous" activates 13 neighbours such as "danger", "unsafe" and "harmful", "dog" activates 11 such as "dogs", "canine" and "puppy", and the frequent token "the" only activates itself, with a small value of 0.17](/images/blog/post_sparse_models/codes.png)
+
 ## Encoding documents
 
 A document $d$ can be viewed as a bag of tokens. Let $f_{d,t}$ be the number of times token $t$ occurs in $d$. We first sum all the codes of all tokens in the document, and raise each entry of the resulting vector to the power $\gamma$. This gives a vector $s_d$ with a score for every token in the vocabulary:
@@ -35,7 +37,7 @@ $$
 s_d = \Big(\sum_t f_{d,t} \, c_t\Big)^{\gamma}
 $$
 
-Note that we sum all evidence over all tokens. For example, a document containing the word "cat" together with many other animals might have a very high score for "cat", because all of the other terms also boost cat.
+Note that we sum all evidence over all tokens. For example, a document containing the word "dog" together with "canine", "puppy" and "pets" will have a very high score for "dog", because all of these terms also boost "dog".
 
 Next, we compute the mass of the document, a single number, raised to the power $\alpha$:
 
