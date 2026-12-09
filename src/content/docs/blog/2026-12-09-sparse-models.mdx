@@ -1,0 +1,111 @@
+---
+title: "Sparse static models"
+date: 2026-12-09
+authors:
+  - minish
+excerpt: "Turning blink-8m into shimmer"
+---
+
+We recently released [shimmer](https://huggingface.co/minishlab/shimmer), our first sparse static model. Like SPLADE [1], SlideOn [2], and SPARSEUP [3], this model produces sparse vectors instead of dense ones. Like SPLADE-doc [4], the query side is completely inference-free, and only requires a tokenization pass. Unlike these models, however, shimmer scores queries against documents with a formula very close to BM25 [5], which allows the model to be fully static. In this post, we describe how we made shimmer, and how it compares to BM25.
+
+## From dense to sparse
+
+Like in SPLADE, each output dimension of shimmer corresponds to a token in its vocabulary. The sparse embeddings in shimmer are therefore a square matrix of shape (vocabulary size, vocabulary size). We build this matrix directly from the embeddings of a dense static model, for shimmer this model was [blink-8M](https://huggingface.co/minishlab/blink-8M), without any gradients or training.
+
+The sparse matrix is created as follows: each token activates itself, but also the tokens closest to it in the embedding space. This is a form of static term expansion, and lets a document that contains "cat" also match a query for "dog", which plain BM25 can't do.
+
+More formally, let $e_t$ be the embedding of token $t$, and $n_t = \lVert e_t \rVert$ its norm. For each token, we take its $k$ nearest neighbours $N(t)$ by cosine similarity. The code $c_t$ of token $t$ is then:
+
+$$
+c_t[t] = \frac{n_t}{m}, \qquad c_t[u] = \frac{\max(0, \cos(e_t, e_u) - \tau)}{1 - \tau} \cdot \frac{n_t}{m} \quad \text{for } u \in N(t)
+$$
+
+and 0 everywhere else. Here:
+
+- $\tau$ is the similarity threshold. Neighbours with a cosine similarity below $\tau$ get a value of 0. Similarities above it are rescaled to run from 0 at the threshold to 1.
+- $m$ is the median norm over the vocabulary. Dividing by it puts the norms of different models on a comparable scale, so the same hyperparameters work across models.
+
+Model2Vec models learn a form of IDF weight during training. After training, frequent tokens have small norms, and thus small codes. By default, we use $k = 15$, and $\tau = 0.4$. This means that, at most, a token will have 15 neighbors, although many tokens actually have far fewer.
+
+## Encoding documents
+
+A document $d$ can be viewed as a bag of tokens. Let $f_{d,t}$ be the number of times token $t$ occurs in $d$. The document score for a token can then be represented as:
+
+$$
+p_d = \Big(\sum_t f_{d,t} \, c_t\Big)^{0.7}
+$$
+
+Note that the token scores are sum-pooled over all other tokens. For example, a document containing the word "cat" together with many other animals, might have a very high score for "cat", because all of the other terms also boost cat.
+We then divide this score by the length of the document. The length is not the number of tokens, but the sum of the values its tokens assign to themselves. Because these values are equal to the norms of the original model, this plays the role of a frequency penalty; more frequent or less valuable tokens will count for less.
+
+$$
+L_d = \sum_t f_{d,t} \, c_t[t]
+$$
+
+We divide by this length to the power $\alpha$, and, like in BM25, saturate the result:
+
+$$
+w_d = \frac{p_d}{L_d^{\alpha}}, \qquad d[i] = \frac{w_d[i] \, (k_1 + 1)}{w_d[i] + k_1}
+$$
+
+Unlike in BM25, the length normalization happens before saturation. By default, $\alpha = 0.4$ and $k_1 = 0.2$.
+
+## Encoding queries
+
+Unlike documents, queries only activate themselves. A query token's value is simply the square root of its count, times its own code value to the power $\beta$:
+
+$$
+q[t] = \sqrt{f_{q,t}} \cdot c_t[t]^{\beta}
+$$
+
+$\beta$ determines the spikiness of the query encoding: the higher it is, the more rare tokens dominate the query. By default, $\beta = 2$.
+
+Putting this all together, the score between a document and a query is the dot product of the two resulting vectors, $\text{score}(q, d) = \sum_t q[t] \, d[t]$. Because both vectors are sparse, this can be computed with an inverted index, like any other sparse retriever.
+
+## Comparison to BM25
+
+We compare shimmer to BM25 and to blink-8M, its dense counterpart. For BM25, we use [bm25s]() with the Pyserini defaults: $k_1 = 0.9$ and $b = 0.4$, over stemmed English words with stopwords removed. 
+
+| Benchmark | blink-8M | BM25 | shimmer |
+|:--|--:|--:|--:|
+| BEIR-15 | 37.7 | 41.3 | **43.0** |
+| Decontaminated BEIR | 45.0 | 48.5 | **50.8** |
+| RTEB (eng, beta) | 30.8 | 32.2 | **39.6** |
+| MTEB (eng, v2) retrieval | 38.9 | 43.2 | **44.7** |
+| BRIGHT | 10.5 | 14.2 | **17.2** |
+| BrowseComp-Plus (evidence) | 2.1 | 1.7 | **8.3** |
+| MIRACL-en | 25.1 | 34.6 | **36.2** |
+
+shimmer outperforms BM25 on all seven benchmarks, without using any corpus statistics: a document's representation only depends on its own text. The largest gain is on RTEB, which is dominated by code, finance and legal retrieval, where semantic overlap between query and document matters more than exact matches. On MBPP, for example, shimmer scores 56.1, against 11.7 for BM25.
+
+On individual datasets that reward exact matches on entity names, such as FEVER, HotpotQA and Touché-2020, BM25 remains slightly better. shimmer outperforms blink-8M on all seven benchmarks.
+
+See the [model card](https://huggingface.co/minishlab/shimmer) for per-dataset scores, and a comparison to learned sparse and dense models.
+
+## Usage
+
+Sparse models need the `sparse` extra:
+
+```bash
+pip install model2vec[sparse]
+```
+
+```python
+from model2vec.sparse import SparseStaticModel
+
+model = SparseStaticModel.from_pretrained("minishlab/shimmer")
+
+queries = model.encode_query(["It's dangerous to go alone!"])
+documents = model.encode_document(["It's a secret to everybody.", "Take this."])
+scores = queries @ documents.T
+```
+
+`encode_query` and `encode_document` return `scipy.sparse.csr_matrix` objects. The parameters $k_1$, $\beta$ and $\alpha$ are stored in the model's config as `k1`, `norm_coefficient` and `length_exponent`, and can be overridden when loading the model. A saved sparse model can also be loaded as a Sentence Transformers `SparseEncoder`.
+
+## References
+
+1. Formal, T., Piwowarski, B., & Clinchant, S. (2021). [SPLADE: Sparse Lexical and Expansion Model for First Stage Ranking](https://arxiv.org/abs/2107.05720). *SIGIR 2021*.
+2. LightOn (2026). [SlideOn & mSlideOn: Sparsified Late-Interaction and Dense Retrievers](https://huggingface.co/blog/lightonai/slideon-mslideon). Hugging Face blog.
+3. Formal, T., Erbacher, P., Rulli, C., & Moura Junior, P. R. (2026). [SPARSEUP: Towards Better Recipes for Training Modern Learned Sparse Retrievers](https://arxiv.org/abs/2611.09680). *arXiv:2611.09680*.
+4. Formal, T., Lassance, C., Piwowarski, B., & Clinchant, S. (2021). [SPLADE v2: Sparse Lexical and Expansion Model for Information Retrieval](https://arxiv.org/abs/2109.10086). *arXiv:2109.10086*.
+5. Robertson, S., & Zaragoza, H. (2009). [The Probabilistic Relevance Framework: BM25 and Beyond](https://doi.org/10.1561/1500000019). *Foundations and Trends in Information Retrieval*, 3(4), 333–389.
