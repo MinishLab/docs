@@ -6,13 +6,15 @@ authors:
 excerpt: "Turning blink-8m into shimmer"
 ---
 
-We recently released [shimmer](https://huggingface.co/minishlab/shimmer), our first sparse static model. Like SPLADE [1], SlideOn [2], and SPARSEUP [3], this model produces sparse vectors instead of dense ones. Like SPLADE-doc [4], the query side is completely inference-free, and only requires a tokenization pass. Unlike these models, however, shimmer scores queries against documents with a formula very close to BM25 [5], which allows the model to be fully static. In this post, we describe how we made shimmer, and how it compares to BM25.
+We recently released [shimmer](https://huggingface.co/minishlab/shimmer), and its multilingual counterpart, [shimmer-multilingual](https://huggingface.co/minishlab/shimmer-multilingual), our first sparse static models. Like SPLADE [1], SlideOn [2], and SPARSEUP [3], these models produce sparse vectors. Like SPLADE-doc [4], the query side is completely inference-free, and only requires a tokenization pass. Unlike these models, however, shimmer models score queries against documents with a formula like BM25 [5], which allows the model to be fully static. In this post, we describe how we made shimmer, and how it compares to BM25.
 
-## From dense to sparse
+## Creating a shimmer model
 
-Like in SPLADE, each output dimension of shimmer corresponds to a token in its vocabulary. The sparse embeddings in shimmer are therefore a square matrix of shape (vocabulary size, vocabulary size). We build this matrix directly from the embeddings of a dense static model, for shimmer this model was [blink-8M](https://huggingface.co/minishlab/blink-8M), without any gradients or training.
+Shimmer models are not trained, they are instead instantiated from a pre-existing static model. For shimmer, this model is [blink-8M](https://huggingface.co/minishlab/blink-8M), while for shimmer-multilingual, this is [blink-multilingual-64M](https://huggingface.co/minishlab/blink-multilingual-64M). Therefore, it can be helpful to see a shimmer model as a _sparse instantiation_ of a dense model; the model internals are similar, it's just the scoring function that changed.
 
-The sparse matrix is created as follows: each token activates itself, but also the tokens closest to it in the embedding space. This is a form of static term expansion, and lets a document that contains "dog" also match a query for "canine", which plain BM25 can't do.
+Recall that a dense static model only has a single embedding matrix of $V$ vectors with $D$ dimensions. Each row in the matrix corresponds to a single token in the vocabulary.
+
+Instead, in shimmer, each output dimension corresponds to a token in its vocabulary. The sparse embeddings in shimmer are therefore a square matrix of shape ($V$, $V$) with a few non-zero elements per row. The diagonal of this matrix is always non-zero; each token activates itself. Other tokens are co-activated based on similarity, but not on contextual signals.
 
 More formally, let $e_t$ be the embedding of token $t$, and $n_t = \lVert e_t \rVert$ its norm. For each token, we take its $k$ nearest neighbours $N(t)$ by cosine similarity. The code $c_t$ of token $t$ is then:
 
@@ -25,7 +27,7 @@ and 0 everywhere else. Here:
 - $\tau$ is the similarity threshold. Neighbours with a cosine similarity below $\tau$ get a value of 0. Similarities above it are rescaled to run from 0 at the threshold to 1.
 - $m$ is the median norm over the vocabulary. Dividing by it puts the norms of different models on a comparable scale, so the same hyperparameters work across models.
 
-Model2Vec models learn a form of IDF weight during training. After training, frequent tokens have small norms, and thus small codes. By default, we use $k = 15$, and $\tau = 0.4$. This means that, at most, a token will have 15 neighbors, although many tokens actually have far fewer.
+Static models learn a form of IDF weight during training. After training, frequent tokens have small norms, and thus small codes. This ends up being the main driver of performance in shimmer models; static models are very good at modeling token importance. By default, we use $k = 15$, and $\tau = 0.4$. This means that, at most, a token will have 15 neighbors, although many tokens actually have far fewer.
 
 ![The codes of "dangerous", "dog" and "the" in shimmer: "dangerous" activates 13 neighbours such as "danger", "unsafe" and "harmful", "dog" activates 11 such as "dogs", "canine" and "puppy", and the frequent token "the" only activates itself, with a small value of 0.17](/images/blog/post_sparse_models/codes.png)
 
@@ -37,7 +39,9 @@ $$
 s_d = \Big(\sum_t f_{d,t} \, c_t\Big)^{\gamma}
 $$
 
-Note that we sum all evidence over all tokens. For example, a document containing the word "dog" together with "canine", "puppy" and "pets" will have a very high score for "dog", because all of these terms also boost "dog".
+Note that we sum all evidence over all tokens. For example, a document containing the word "dog" together with "canine", "puppy" and "pets" will have a very high score for "dog", because all of these terms also boost "dog". In the multilingual model, we also have cross-lingual similarity, so "dog" co-activates "hund" or "köpek".
+
+![The codes of "dangerous", "dog" and "the" in shimmer-multilingual: all three activate 15 neighbours, mostly translations. "dangerous" activates "danger", "خطرناک", "危險" and "опасно", "dog" activates "anjing", "犬", "hund" and "köpek", and the frequent token "the" activates other articles such as "la", "der" and "das", all with small values](/images/blog/post_sparse_models/codes_multilingual.png)
 
 Next, we compute the mass of the document, a single number, raised to the power $\alpha$:
 
@@ -69,7 +73,11 @@ Putting this all together, the score between a document and a query is the dot p
 
 ## Comparison to BM25
 
-We compare shimmer to BM25 and to blink-8M, its dense counterpart. For BM25, we use [bm25s]() with the Pyserini defaults: $k_1 = 0.9$ and $b = 0.4$, over stemmed English words with stopwords removed. 
+We compare the shimmer models to BM25 and to their dense counterparts.
+
+### Shimmer
+
+For BM25, we use [bm25s](https://github.com/xhluca/bm25s) with the Pyserini defaults: $k_1 = 0.9$ and $b = 0.4$, over stemmed English words with stopwords removed. The table below lists the scores for the monolingual shimmer.
 
 | Benchmark | blink-8M | BM25 | shimmer |
 |:--|--:|--:|--:|
@@ -86,6 +94,24 @@ shimmer outperforms BM25 on all seven benchmarks, without using any corpus stati
 On individual datasets that reward exact matches on entity names, such as FEVER, HotpotQA and Touché-2020, BM25 remains slightly better. shimmer outperforms blink-8M on all seven benchmarks.
 
 See the [model card](https://huggingface.co/minishlab/shimmer) for per-dataset scores, and a comparison to learned sparse and dense models.
+
+### Multilingual
+
+For the multilingual comparison, we use MTEB's leaderboard BM25 baseline (`baseline-bm25s`): $k_1 = 1.5$, $b = 0.75$, with language-specific stopwords and stemmers. MIRACL is the MIRACL dev set with every corpus in full, over all 18 languages. NanoMIRACL and MNanoBEIR come from [HAKARI-Bench](https://github.com/hakari-bench/hakari-bench), and contain small versions of MIRACL (18 languages) and NanoBEIR (14 languages). For MMTEB, we leave out LEMBPasskeyRetrieval, which measures context length rather than retrieval quality.
+
+| Benchmark | blink-multilingual-64M | BM25 | shimmer-multilingual |
+|:--|--:|--:|--:|
+| MIRACL | 23.8 | 20.4 | **34.4** |
+| NanoMIRACL | 65.4 | 52.3 | **66.2** |
+| MNanoBEIR | 41.2 | 43.9 | **48.1** |
+| MMTEB (multilingual, v2.1) retrieval | 48.8 | 44.2 | **51.9** |
+| RTEB (beta) | 27.6 | 36.8 | **38.6** |
+
+shimmer-multilingual outperforms BM25 on all five benchmarks. Part of the gap on MIRACL comes from BM25's tokenizer, which produces no terms for Telugu and Hindi, and only single characters for Thai. But shimmer-multilingual also outperforms BM25 on every other MIRACL language, including English, where it scores 39.5 against 29.0 for BM25. The gap is also large for Bengali (45.3 against 16.6), Korean (42.2 against 18.2) and Japanese (35.8 against 18.2).
+
+BM25 is not beaten everywhere, however. On MNanoBEIR, BM25 is better on 8 of the 14 languages, mostly European ones, and shimmer-multilingual wins the average through large gains on Japanese, Korean and Thai. On MMTEB, BM25 remains better on tasks such as StackOverflowQA and ArguAna. Compared to its dense counterpart, shimmer-multilingual is better on all five benchmarks.
+
+See the [model card](https://huggingface.co/minishlab/shimmer-multilingual) for per-language and per-task scores.
 
 ## Usage
 
