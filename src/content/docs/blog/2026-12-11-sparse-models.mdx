@@ -1,0 +1,142 @@
+---
+title: "Sparse static models"
+date: 2026-12-11
+authors:
+  - minish
+excerpt: "Turning blink-8m into shimmer"
+---
+
+We recently released [shimmer](https://huggingface.co/minishlab/shimmer), and its multilingual counterpart, [shimmer-multilingual](https://huggingface.co/minishlab/shimmer-multilingual), our first sparse static models. Like SPLADE [1], SlideOn [2], and SPARSEUP [3], these models produce sparse vectors. Like SPLADE-doc [4], the query side is completely inference-free, and only requires a tokenization pass. Unlike these models, however, shimmer models score queries against documents with a formula like BM25 [5], which allows the model to be fully static. In this post, we describe how we made shimmer, and how it compares to BM25.
+
+## Creating a shimmer model
+
+Shimmer models are not trained, they are instead instantiated from a pre-existing static model. For shimmer, this model is [blink-8M](https://huggingface.co/minishlab/blink-8M), while for shimmer-multilingual, this is [blink-multilingual-64M](https://huggingface.co/minishlab/blink-multilingual-64M). Therefore, it can be helpful to see a shimmer model as a _sparse instantiation_ of a dense model; the model internals are similar, it's just the scoring function that changed.
+
+Recall that a dense static model only has a single embedding matrix of $V$ vectors with $D$ dimensions. Each row in the matrix corresponds to a single token in the vocabulary.
+
+Instead, in shimmer, each output dimension corresponds to a token in its vocabulary. The sparse embeddings in shimmer are therefore a square matrix of shape ($V$, $V$) with a few non-zero elements per row. The diagonal of this matrix is always non-zero; each token activates itself. Other tokens are co-activated based on similarity, but not on contextual signals.
+
+More formally, let $e_t$ be the embedding of token $t$, and $n_t = \lVert e_t \rVert$ its norm. For each token, we take its $k$ nearest neighbours $N(t)$ by cosine similarity. The code $c_t$ of token $t$ is then:
+
+$$
+c_t[t] = \frac{n_t}{m}, \qquad c_t[u] = \frac{\max(0, \cos(e_t, e_u) - \tau)}{1 - \tau} \cdot \frac{n_t}{m} \quad \text{for } u \in N(t)
+$$
+
+and 0 everywhere else. Here:
+
+- $\tau$ is the similarity threshold. Neighbours with a cosine similarity below $\tau$ get a value of 0. Similarities above it are rescaled to run from 0 at the threshold to 1.
+- $m$ is the median norm over the vocabulary. Dividing by it puts the norms of different models on a comparable scale, so the same hyperparameters work across models.
+
+Static models learn a form of IDF weight during training. After training, frequent tokens have small norms, and thus small codes. This ends up being the main driver of performance in shimmer models; static models are very good at modeling token importance. By default, we use $k = 15$, and $\tau = 0.4$. This means that, at most, a token will have 15 neighbors, although many tokens actually have far fewer.
+
+![The codes of "dangerous", "dog" and "the" in shimmer: "dangerous" activates 13 neighbours such as "danger", "unsafe" and "harmful", "dog" activates 11 such as "dogs", "canine" and "puppy", and the frequent token "the" only activates itself, with a small value of 0.17](/images/blog/post_sparse_models/codes.png)
+
+## Encoding documents
+
+A document $d$ can be viewed as a bag of tokens. Let $f_{d,t}$ be the number of times token $t$ occurs in $d$. We first sum all the codes of all tokens in the document, and raise each entry of the resulting vector to the power $\gamma$. This gives a vector $s_d$ with a score for every token in the vocabulary:
+
+$$
+s_d = \Big(\sum_t f_{d,t} \, c_t\Big)^{\gamma}
+$$
+
+Note that we sum all evidence over all tokens. For example, a document containing the word "dog" together with "canine", "puppy" and "pets" will have a very high score for "dog", because all of these terms also boost "dog". In the multilingual model, we also have cross-lingual similarity, so "dog" co-activates "hund" or "köpek".
+
+![The codes of "dangerous", "dog" and "the" in shimmer-multilingual: all three activate 15 neighbours, mostly translations. "dangerous" activates "danger", "خطرناک", "危險" and "опасно", "dog" activates "anjing", "犬", "hund" and "köpek", and the frequent token "the" activates other articles such as "la", "der" and "das", all with small values](/images/blog/post_sparse_models/codes_multilingual.png)
+
+Next, we compute the mass of the document, a single number, raised to the power $\alpha$:
+
+$$
+M_d = \Big(\sum_t f_{d,t} \, c_t[t]\Big)^{\alpha}
+$$
+
+The mass plays the role of document length in BM25. It is not the number of tokens, but the sum of the values its tokens assign to themselves; the values tokens assign to their neighbours do not count. Because these values are equal to the norms of the original model, frequent tokens such as stopwords add little to the mass. A document is thus not penalized for containing many of them; its mass mostly reflects its informative tokens.
+
+We then divide the summed codes by the mass, and, like in BM25, saturate the result:
+
+$$
+w_d = \frac{s_d}{M_d}, \qquad d[i] = \frac{w_d[i] \, (k_1 + 1)}{w_d[i] + k_1}
+$$
+
+Note that, unlike in BM25, length normalization happens before saturation. By default, $\gamma = 0.7$, $\alpha = 0.4$ and $k_1 = 0.2$.
+
+## Encoding queries
+
+Unlike documents, queries only activate themselves. A query token's value is simply the square root of its count, times its own code value to the power $\beta$:
+
+$$
+q[t] = \sqrt{f_{q,t}} \cdot c_t[t]^{\beta}
+$$
+
+$\beta$ determines the spikiness of the query encoding: the higher it is, the more rare tokens dominate the query. By default, $\beta = 2$.
+
+Putting this all together, the score between a document and a query is the dot product of the two resulting vectors, $\text{score}(q, d) = \sum_t q[t] \, d[t]$. Because both vectors are sparse, this can be computed with an inverted index, like any other sparse retriever.
+
+## Comparison to BM25
+
+We compare the shimmer models to BM25 and to their dense counterparts.
+
+### Shimmer
+
+For BM25, we use [bm25s](https://github.com/xhluca/bm25s) with the Pyserini defaults: $k_1 = 0.9$ and $b = 0.4$, over stemmed English words with stopwords removed. The table below lists the scores for the monolingual shimmer.
+
+| Benchmark | blink-8M | BM25 | shimmer |
+|:--|--:|--:|--:|
+| BEIR-15 | 37.7 | 41.3 | **43.0** |
+| Decontaminated BEIR | 45.0 | 48.5 | **50.8** |
+| RTEB (eng, beta) | 30.8 | 32.2 | **39.6** |
+| MTEB (eng, v2) retrieval | 38.9 | 43.2 | **44.7** |
+| BRIGHT | 10.5 | 14.2 | **17.2** |
+| BrowseComp-Plus (evidence) | 2.1 | 1.7 | **8.3** |
+| MIRACL-en | 25.1 | 34.6 | **36.2** |
+
+shimmer outperforms BM25 on all seven benchmarks, without using any corpus statistics: a document's representation only depends on its own text. The largest gain is on RTEB, which is dominated by code, finance and legal retrieval, where semantic overlap between query and document matters more than exact matches. On MBPP, for example, shimmer scores 56.1, against 11.7 for BM25.
+
+On individual datasets that reward exact matches on entity names, such as FEVER, HotpotQA and Touché-2020, BM25 remains slightly better. shimmer outperforms blink-8M on all seven benchmarks.
+
+See the [model card](https://huggingface.co/minishlab/shimmer) for per-dataset scores, and a comparison to learned sparse and dense models.
+
+### Multilingual
+
+For the multilingual comparison, we use MTEB's leaderboard BM25 baseline (`baseline-bm25s`): $k_1 = 1.5$, $b = 0.75$, with language-specific stopwords and stemmers. MIRACL is the MIRACL dev set with every corpus in full, over all 18 languages. NanoMIRACL and MNanoBEIR come from [HAKARI-Bench](https://github.com/hakari-bench/hakari-bench), and contain small versions of MIRACL (18 languages) and NanoBEIR (14 languages). For MMTEB, we leave out LEMBPasskeyRetrieval, which measures context length rather than retrieval quality.
+
+| Benchmark | blink-multilingual-64M | BM25 | shimmer-multilingual |
+|:--|--:|--:|--:|
+| MIRACL | 23.8 | 20.4 | **34.4** |
+| NanoMIRACL | 65.4 | 52.3 | **66.2** |
+| MNanoBEIR | 41.2 | 43.9 | **48.1** |
+| MMTEB (multilingual, v2.1) retrieval | 48.8 | 44.2 | **51.9** |
+| RTEB (beta) | 27.6 | 36.8 | **38.6** |
+
+shimmer-multilingual outperforms BM25 on all five benchmarks. Part of the gap on MIRACL comes from BM25's tokenizer, which produces no terms for Telugu and Hindi, and only single characters for Thai. But shimmer-multilingual also outperforms BM25 on every other MIRACL language, including English, where it scores 39.5 against 29.0 for BM25. The gap is also large for Bengali (45.3 against 16.6), Korean (42.2 against 18.2) and Japanese (35.8 against 18.2).
+
+BM25 is not beaten everywhere, however. On MNanoBEIR, BM25 is better on 8 of the 14 languages, mostly European ones, and shimmer-multilingual wins the average through large gains on Japanese, Korean and Thai. On MMTEB, BM25 remains better on tasks such as StackOverflowQA and ArguAna. Compared to its dense counterpart, shimmer-multilingual is better on all five benchmarks.
+
+See the [model card](https://huggingface.co/minishlab/shimmer-multilingual) for per-language and per-task scores.
+
+## Usage
+
+Sparse models need the `sparse` extra:
+
+```bash
+pip install model2vec[sparse]
+```
+
+```python
+from model2vec.sparse import SparseStaticModel
+
+model = SparseStaticModel.from_pretrained("minishlab/shimmer")
+
+queries = model.encode_query(["It's dangerous to go alone!"])
+documents = model.encode_document(["It's a secret to everybody.", "Take this."])
+scores = queries @ documents.T
+```
+
+`encode_query` and `encode_document` return `scipy.sparse.csr_matrix` objects. The parameters $k_1$, $\beta$ and $\alpha$ are stored in the model's config as `k1`, `norm_coefficient` and `length_exponent`, and can be overridden when loading the model. A saved sparse model can also be loaded as a Sentence Transformers `SparseEncoder`.
+
+## References
+
+1. Formal, T., Piwowarski, B., & Clinchant, S. (2021). [SPLADE: Sparse Lexical and Expansion Model for First Stage Ranking](https://arxiv.org/abs/2107.05720). *SIGIR 2021*.
+2. LightOn (2026). [SlideOn & mSlideOn: Sparsified Late-Interaction and Dense Retrievers](https://huggingface.co/blog/lightonai/slideon-mslideon). Hugging Face blog.
+3. Formal, T., Erbacher, P., Rulli, C., & Moura Junior, P. R. (2026). [SPARSEUP: Towards Better Recipes for Training Modern Learned Sparse Retrievers](https://arxiv.org/abs/2611.09680). *arXiv:2611.09680*.
+4. Formal, T., Lassance, C., Piwowarski, B., & Clinchant, S. (2021). [SPLADE v2: Sparse Lexical and Expansion Model for Information Retrieval](https://arxiv.org/abs/2109.10086). *arXiv:2109.10086*.
+5. Robertson, S., & Zaragoza, H. (2009). [The Probabilistic Relevance Framework: BM25 and Beyond](https://doi.org/10.1561/1500000019). *Foundations and Trends in Information Retrieval*, 3(4), 333–389.
