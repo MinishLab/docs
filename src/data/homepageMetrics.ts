@@ -7,6 +7,7 @@ export type HomepagePackageDefinition = {
   description: string;
   docsHref: string;
   logoSrc: string;
+  logoDarkSrc: string;
   logoAlt: string;
   githubHref: string;
   githubRepo: string;
@@ -27,6 +28,7 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     description: 'State-of-the-art static embeddings, up to 30,000 times faster than transformer embeddings.',
     docsHref: '/packages/model2vec/introduction/',
     logoSrc: '/images/logos/model2vec_icon.webp',
+    logoDarkSrc: '/images/logos/model2vec_icon_dark.webp',
     logoAlt: 'Model2Vec',
     githubHref: 'https://github.com/minishlab/model2vec',
     githubRepo: 'minishlab/model2vec',
@@ -40,6 +42,7 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     description: 'Fast and accurate code search for agents.',
     docsHref: '/packages/semble/introduction/',
     logoSrc: '/images/logos/semble_icon.webp',
+    logoDarkSrc: '/images/logos/semble_icon_dark.webp',
     logoAlt: 'Semble',
     githubHref: 'https://github.com/minishlab/semble',
     githubRepo: 'minishlab/semble',
@@ -53,6 +56,7 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     description: 'Multimodal semantic deduplication, outlier filtering, and representative sampling.',
     docsHref: '/packages/semhash/introduction/',
     logoSrc: '/images/logos/semhash_icon.webp',
+    logoDarkSrc: '/images/logos/semhash_icon_dark.webp',
     logoAlt: 'SemHash',
     githubHref: 'https://github.com/minishlab/semhash',
     githubRepo: 'minishlab/semhash',
@@ -66,6 +70,7 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     description: 'Flexible nearest neighbor search with multiple backends and evaluation.',
     docsHref: '/packages/vicinity/introduction/',
     logoSrc: '/images/logos/vicinity_icon.webp',
+    logoDarkSrc: '/images/logos/vicinity_icon_dark.webp',
     logoAlt: 'Vicinity',
     githubHref: 'https://github.com/minishlab/vicinity',
     githubRepo: 'minishlab/vicinity',
@@ -79,6 +84,7 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     description: 'Pre-train Model2Vec models on large corpora with efficient embedding distillation.',
     docsHref: '/packages/tokenlearn/usage/',
     logoSrc: '/images/logos/tokenlearn_icon.webp',
+    logoDarkSrc: '/images/logos/tokenlearn_icon_dark.webp',
     logoAlt: 'Tokenlearn',
     githubHref: 'https://github.com/minishlab/tokenlearn',
     githubRepo: 'minishlab/tokenlearn',
@@ -92,6 +98,7 @@ export const homepagePackages: HomepagePackageDefinition[] = [
     description: 'High-performance Rust inference for Model2Vec models with low-overhead deployment.',
     docsHref: '/packages/model2vec-rs/usage/',
     logoSrc: '/images/logos/model2vec_rs_icon.webp',
+    logoDarkSrc: '/images/logos/model2vec_rs_icon_dark.webp',
     logoAlt: 'Model2Vec-rs',
     githubHref: 'https://github.com/minishlab/model2vec-rs',
     githubRepo: 'minishlab/model2vec-rs',
