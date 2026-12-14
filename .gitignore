@@ -2,3 +2,5 @@
 node_modules/
 dist/
 .astro/
+scripts/branding/output/
+__pycache__/
