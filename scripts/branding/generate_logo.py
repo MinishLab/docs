@@ -9,9 +9,11 @@ from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).parent
 FONT = HERE / "fonts" / "BricolageGrotesque.ttf"
-ICONS = HERE.parents[1] / "public" / "images" / "logos"
+ICONS = HERE / "icons"
+SITE_ICONS = HERE.parents[1] / "public" / "images" / "logos"
 
 SIZE = 1024
+SITE_SIZE = 320
 CANVAS_WIDTH = 1300  # the same for every repo, so all logos scale alike
 REFERENCE_NAME = "Model2Vec"
 REFERENCE_WIDTH = 1035  # every name uses the font size at which Model2Vec is this wide
@@ -34,8 +36,8 @@ REPOS = {
 # Text position in 320px icon coordinates, where the illustration's visual centre is not the right spot.
 ANCHORS = {
     "vicinity": {"x": 131, "y": 127},  # lens centre; the handle skews the centroid
-    "semble": {"y": 196},  # below the code symbol
-    "semhash": {"y": 172},  # on the broom head
+    "semble": {"y": 205},  # below the code symbol
+    "semhash": {"y": 190},  # below the green band
 }
 
 
@@ -83,7 +85,9 @@ def shadow_pixels(icon: Image.Image) -> list[tuple[int, int]]:
     """Return the pixels of the ground shadow: thin strokes outside the solid drawing, near the bottom."""
     solid = icon.getchannel("A").point(lambda a: 255 if a > 40 else 0)
     # Opening removes strokes thinner than the filter; growing it back covers the drawing's soft edges.
-    body = solid.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MaxFilter(5))
+    kernel = 2 * round(icon.width / 160) + 1  # 5px at 320px
+    grow = ImageFilter.MaxFilter(kernel)
+    body = solid.filter(ImageFilter.MinFilter(kernel)).filter(grow).filter(grow)
     width, height = icon.size
     solid_px, body_px = solid.load(), body.load()
     return [
@@ -104,12 +108,15 @@ def lighten_shadow(icon: Image.Image) -> Image.Image:
     return icon
 
 
+def load_icon(key: str, dark: bool = False) -> Image.Image:
+    """Load a package illustration, with a lighter ground shadow for dark backgrounds."""
+    icon = Image.open(ICONS / f"{key}.webp").convert("RGBA")
+    return lighten_shadow(icon) if dark else icon
+
+
 def generate_logo(key: str, text: str, dark: bool = False) -> Image.Image:
     """Centre the illustration on a fixed canvas and put the name over it."""
-    icon = Image.open(ICONS / f"{key}_icon.webp").convert("RGBA")
-    if dark:
-        icon = lighten_shadow(icon)
-    icon = icon.resize((SIZE, SIZE), Image.LANCZOS)
+    icon = load_icon(key, dark)
     alpha = icon.getchannel("A")
     cx, cy = visual_centre(alpha)
     anchor = ANCHORS.get(key, {})
@@ -128,19 +135,19 @@ def generate_logo(key: str, text: str, dark: bool = False) -> Image.Image:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate the repo logos, and the site's dark-mode icons, from the package icons.")
+    parser = argparse.ArgumentParser(description="Generate the repo logos, and the site's icons, from the package illustrations.")
     parser.add_argument("--out", type=Path, default=HERE / "output")
     args = parser.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
     for key in REPOS:
-        for suffix, dark in (("light", False), ("dark", True)):
+        for suffix, site_suffix, dark in (("light", "", False), ("dark", "_dark", True)):
             path = args.out / f"{key}_logo_{suffix}.png"
             generate_logo(key, REPOS[key], dark).save(path)
             print(f"wrote {path}")
-        icon_path = ICONS / f"{key}_icon_dark.webp"
-        lighten_shadow(Image.open(ICONS / f"{key}_icon.webp").convert("RGBA")).save(icon_path, lossless=True)
-        print(f"wrote {icon_path}")
+            icon_path = SITE_ICONS / f"{key}_icon{site_suffix}.webp"
+            load_icon(key, dark).resize((SITE_SIZE, SITE_SIZE), Image.LANCZOS).save(icon_path, quality=90)
+            print(f"wrote {icon_path}")
 
 
 if __name__ == "__main__":
