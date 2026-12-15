@@ -8,6 +8,7 @@
 | Minish green | `#21634C` |
 | Sage | `#8FA985` |
 | Cream | `#F1EBD7` |
+| Paper (site background) | `#F1EFE6` |
 | Natural wood | `#CDA46D` |
 
 ## Fonts
