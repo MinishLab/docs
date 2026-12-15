@@ -717,6 +717,7 @@ main:has(.pkg-list) .hero {
 [data-theme='dark'] .pkg-icon.model-icon-dark,
 [data-theme='dark'] .overview-icon.model-icon-dark {
   display: block;
+  margin-top: 0; /* Starlight adds a margin to any element that follows another */
 }
 
 /* ─── PACKAGES OVERVIEW ─── */
